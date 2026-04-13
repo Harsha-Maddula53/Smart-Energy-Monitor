@@ -1,0 +1,7 @@
+.gemini/
+__pycache__/
+*.pkl
+*.json
+.env
+venv/
+.DS_Store

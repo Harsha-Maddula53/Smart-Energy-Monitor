@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Energy Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#04090d;--s1:#081420;--s2:#0c1e2e;--border:#0f2840;
+  --cyan:#00e5c8;--orange:#ff6b35;--purple:#c084fc;
+  --green:#4ade80;--yellow:#fbbf24;--pink:#f472b6;
+  --blue:#60a5fa;--red:#f87171;--white:#dff0f7;--muted:#1e4060;
+  --mono:'JetBrains Mono',monospace;--sans:'Syne',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--white);font-family:var(--sans);min-height:100vh;}
+
+/* animated scanline */
+body::after{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,229,200,0.006) 3px,rgba(0,229,200,0.006) 4px);pointer-events:none;z-index:9999;}
+
+/* subtle grid bg */
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,229,200,0.025) 1px,transparent 1px),linear-gradient(90deg,rgba(0,229,200,0.025) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0;}
+
+.wrap{position:relative;z-index:1;max-width:1320px;margin:0 auto;padding:20px 24px;}
+
+/* ── HEADER ── */
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border);}
+.brand{display:flex;align-items:center;gap:14px;}
+.brand-icon{width:42px;height:42px;background:linear-gradient(135deg,var(--cyan),#007799);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;animation:iconpulse 3s ease-in-out infinite;}
+@keyframes iconpulse{0%,100%{box-shadow:0 0 16px rgba(0,229,200,0.25);}50%{box-shadow:0 0 40px rgba(0,229,200,0.6);}}
+.brand-name{font-size:1.15rem;font-weight:800;color:var(--cyan);letter-spacing:3px;text-transform:uppercase;}
+.brand-sub{font-family:var(--mono);font-size:0.58rem;color:var(--muted);margin-top:2px;letter-spacing:1px;}
+.hbadges{display:flex;gap:8px;align-items:center;}
+.badge{display:flex;align-items:center;gap:6px;background:var(--s1);border:1px solid var(--border);border-radius:20px;padding:5px 12px;font-family:var(--mono);font-size:0.62rem;}
+.dot{width:6px;height:6px;border-radius:50%;animation:blink 1.5s infinite;}
+.dot.on{background:var(--green);box-shadow:0 0 6px var(--green);}
+.dot.off{background:var(--red);box-shadow:0 0 6px var(--red);}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0.25;}}
+
+/* ── SESSION BAR ── */
+.sbar{display:flex;flex-wrap:wrap;gap:16px;align-items:center;background:var(--s1);border:1px solid var(--border);border-radius:10px;padding:9px 18px;font-family:var(--mono);font-size:0.62rem;color:var(--muted);margin-bottom:16px;}
+.sbar b{color:var(--white);}
+
+/* ── ALERT ── */
+.alert{display:none;background:rgba(248,113,113,0.08);border:1px solid var(--red);border-radius:10px;padding:12px 18px;margin-bottom:16px;color:var(--red);font-family:var(--mono);font-size:0.78rem;letter-spacing:1px;animation:flashborder 0.7s infinite;}
+@keyframes flashborder{0%,100%{border-color:var(--red);}50%{border-color:transparent;}}
+
+/* ── METRIC CARDS ── */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px;}
+.card{background:var(--s1);border:1px solid var(--border);border-radius:14px;padding:16px 18px;position:relative;overflow:hidden;transition:transform 0.25s,border-color 0.3s,box-shadow 0.3s;}
+.card:hover{transform:translateY(-3px);box-shadow:0 8px 32px rgba(0,0,0,0.3);}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;border-radius:14px 14px 0 0;}
+.cv::before{background:linear-gradient(90deg,var(--cyan),transparent);}
+.ci::before{background:linear-gradient(90deg,var(--orange),transparent);}
+.cp::before{background:linear-gradient(90deg,var(--purple),transparent);}
+.ce::before{background:linear-gradient(90deg,var(--green),transparent);}
+.cc::before{background:linear-gradient(90deg,var(--yellow),transparent);}
+.cb::before{background:linear-gradient(90deg,var(--blue),transparent);}
+.cr::before{background:linear-gradient(90deg,var(--red),transparent);}
+.clbl{font-family:var(--mono);font-size:0.52rem;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-bottom:7px;}
+.cval{font-family:var(--mono);font-size:1.75rem;font-weight:600;line-height:1;margin-bottom:3px;transition:color 0.4s;}
+.cv .cval{color:var(--cyan);}.ci .cval{color:var(--orange);}
+.cp .cval{color:var(--purple);}.ce .cval{color:var(--green);}
+.cc .cval{color:var(--yellow);}.cb .cval{color:var(--blue);}
+.cr .cval{color:var(--red);}
+.cunit{font-size:0.62rem;color:var(--muted);}
+.cdelta{font-size:0.6rem;margin-top:5px;}
+.bbar{height:4px;background:var(--border);border-radius:2px;margin-top:8px;overflow:hidden;}
+.bfill{height:4px;border-radius:2px;transition:width 1s ease,background 1s;}
+
+/* ── 3-COL LAYOUT ── */
+.three-col{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px;}
+@media(max-width:900px){.three-col{grid-template-columns:1fr 1fr;}}
+@media(max-width:600px){.three-col{grid-template-columns:1fr;}}
+
+/* ── PANEL BASE ── */
+.panel{background:var(--s1);border:1px solid var(--border);border-radius:14px;padding:18px 20px;}
+.ptit{font-family:var(--mono);font-size:0.55rem;letter-spacing:3px;color:var(--muted);text-transform:uppercase;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;}
+
+/* ── ML PANEL ── */
+.ml-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+@media(max-width:700px){.ml-grid{grid-template-columns:1fr;}}
+.ml-lbl{font-family:var(--mono);font-size:0.52rem;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin-bottom:5px;}
+.ml-rule{font-size:1rem;font-weight:700;color:var(--blue);}
+.ml-pred{font-size:1.3rem;font-weight:800;color:var(--cyan);transition:all 0.4s;}
+.ml-conf{font-family:var(--mono);font-size:0.62rem;color:var(--muted);margin-top:3px;}
+.ml-conf b{color:var(--green);}
+.feats{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.feat{background:var(--s2);border-radius:7px;padding:7px 10px;}
+.fk{font-family:var(--mono);font-size:0.5rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+.fv{font-family:var(--mono);font-size:0.72rem;color:var(--white);margin-top:2px;}
+.ml-hist{display:flex;flex-direction:column;gap:4px;max-height:120px;overflow-y:auto;}
+.ml-hist::-webkit-scrollbar{width:2px;}
+.ml-hist::-webkit-scrollbar-thumb{background:var(--border);}
+.mhi{display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:var(--s2);border-radius:5px;font-family:var(--mono);font-size:0.58rem;}
+.mht{color:var(--muted);}.mhl{color:var(--cyan);}
+
+/* ── TRAIN ── */
+.train-bar{border-top:1px solid var(--border);padding-top:14px;margin-top:4px;}
+.train-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.tinput{background:var(--s2);border:1px solid var(--border);border-radius:8px;padding:8px 12px;color:var(--white);font-family:var(--mono);font-size:0.72rem;outline:none;width:190px;transition:border-color 0.2s;}
+.tinput:focus{border-color:var(--cyan);}
+.tinput::placeholder{color:var(--muted);}
+.btn{padding:7px 14px;border-radius:8px;border:1px solid;font-family:var(--mono);font-size:0.68rem;cursor:pointer;transition:all 0.2s;font-weight:600;letter-spacing:0.5px;}
+.btn-c{background:rgba(0,229,200,0.08);border-color:var(--cyan);color:var(--cyan);}
+.btn-c:hover{background:rgba(0,229,200,0.18);}
+.btn-c:disabled{opacity:0.35;cursor:not-allowed;}
+.btn-r{background:rgba(248,113,113,0.08);border-color:var(--red);color:var(--red);}
+.btn-r:hover{background:rgba(248,113,113,0.18);}
+.prog-bg{height:5px;background:var(--border);border-radius:3px;margin-top:4px;overflow:hidden;}
+.prog-fill{height:5px;border-radius:3px;background:linear-gradient(90deg,var(--cyan),var(--green));transition:width 0.5s ease;}
+.tlabels{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px;}
+.tlbl{padding:3px 9px;border-radius:12px;background:rgba(0,229,200,0.08);border:1px solid rgba(0,229,200,0.25);font-family:var(--mono);font-size:0.58rem;color:var(--cyan);}
+
+/* ── STATS ── */
+.srow{display:flex;justify-content:space-between;font-size:0.7rem;margin-bottom:5px;}
+.sk{color:var(--muted);}.sv{font-family:var(--mono);color:var(--white);}
+
+/* ── RELAY STATUS ── */
+.relay-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:12px;}
+.rcard{background:var(--s2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;transition:border-color 0.3s;}
+.rcard.active{border-color:var(--green);}
+.rcard.tripped{border-color:var(--red);}
+.rk{font-family:var(--mono);font-size:0.52rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:4px;}
+.rv{font-family:var(--mono);font-size:0.8rem;color:var(--cyan);}
+.rv.tripped{color:var(--red);}
+.rv.running{color:var(--green);}
+
+/* ── GRAPH ── */
+.graph-panel{background:var(--s1);border:1px solid var(--border);border-radius:14px;padding:18px 20px;margin-bottom:16px;}
+.gh{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px;}
+.togs{display:flex;flex-wrap:wrap;gap:5px;}
+.tog{display:flex;align-items:center;gap:4px;padding:4px 10px;border-radius:16px;border:1px solid var(--border);background:transparent;cursor:pointer;font-family:var(--mono);font-size:0.6rem;color:var(--muted);transition:all 0.2s;user-select:none;}
+.tog.on{color:#000!important;font-weight:700;}
+.tdot{width:6px;height:6px;border-radius:50%;}
+.tog[data-k="v"].on{background:var(--cyan);border-color:var(--cyan);}
+.tog[data-k="i"].on{background:var(--orange);border-color:var(--orange);}
+.tog[data-k="p"].on{background:var(--purple);border-color:var(--purple);}
+.tog[data-k="e"].on{background:var(--green);border-color:var(--green);}
+.tog[data-k="c"].on{background:var(--yellow);border-color:var(--yellow);}
+.tog[data-k="ef"].on{background:var(--pink);border-color:var(--pink);}
+
+/* ── BOTTOM GRID ── */
+.bot{display:grid;grid-template-columns:1fr 320px;gap:12px;}
+@media(max-width:860px){.bot{grid-template-columns:1fr;}}
+
+/* ── LOG ── */
+.logl{display:flex;flex-direction:column;gap:5px;max-height:210px;overflow-y:auto;}
+.logl::-webkit-scrollbar{width:2px;}
+.logl::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+.li{display:flex;gap:8px;padding:6px 10px;background:rgba(255,255,255,0.02);border-radius:6px;border-left:2px solid var(--border);font-size:0.68rem;animation:si 0.3s ease;}
+@keyframes si{from{opacity:0;transform:translateX(-6px);}to{opacity:1;transform:translateX(0);}}
+.li.w{border-left-color:var(--red);background:rgba(248,113,113,0.04);}
+.li.ok{border-left-color:var(--green);}
+.lt{font-family:var(--mono);font-size:0.56rem;color:var(--muted);white-space:nowrap;}
+.lm{color:var(--white);flex:1;}
+
+/* ── LOAD PANEL ── */
+.lstatus{display:flex;align-items:center;justify-content:center;height:50px;border-radius:9px;border:1px solid var(--border);margin-bottom:12px;font-family:var(--mono);font-size:0.85rem;font-weight:700;letter-spacing:2px;transition:all 0.4s;}
+.lstatus.normal{background:rgba(74,222,128,0.06);border-color:var(--green);color:var(--green);}
+.lstatus.high{background:rgba(255,107,53,0.06);border-color:var(--orange);color:var(--orange);}
+.lstatus.overload{background:rgba(248,113,113,0.08);border-color:var(--red);color:var(--red);animation:flashborder 0.7s infinite;}
+.lstatus.idle{background:rgba(30,64,96,0.15);border-color:var(--muted);color:var(--muted);}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:7px;}
+.mc{background:var(--s2);border:1px solid var(--border);border-radius:7px;padding:8px 10px;}
+.mk{font-family:var(--mono);font-size:0.5rem;color:var(--muted);margin-bottom:3px;text-transform:uppercase;letter-spacing:1px;}
+.mv{font-family:var(--mono);font-size:0.72rem;color:var(--cyan);}
+
+/* ── AI ASSISTANT FLOATING WIDGET ── */
+.ai-fab{position:fixed;bottom:24px;right:24px;z-index:1000;display:flex;flex-direction:column;align-items:flex-end;gap:12px;}
+.ai-toggle{width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,#7c3aed,#a855f7);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:22px;box-shadow:0 4px 24px rgba(168,85,247,0.5);transition:transform 0.2s,box-shadow 0.2s;animation:fabpulse 3s ease-in-out infinite;}
+@keyframes fabpulse{0%,100%{box-shadow:0 4px 24px rgba(168,85,247,0.4);}50%{box-shadow:0 4px 40px rgba(168,85,247,0.8);}}
+.ai-toggle:hover{transform:scale(1.08);}
+.ai-notif{position:absolute;top:-2px;right:-2px;width:14px;height:14px;background:var(--red);border-radius:50%;border:2px solid var(--bg);font-size:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-family:var(--mono);font-weight:700;}
+.ai-window{width:420px;background:var(--s1);border:1px solid rgba(168,85,247,0.3);border-radius:16px;overflow:hidden;display:none;flex-direction:column;box-shadow:0 8px 48px rgba(0,0,0,0.6),0 0 0 1px rgba(168,85,247,0.1);animation:popIn 0.25s ease;}
+@keyframes popIn{from{opacity:0;transform:scale(0.92) translateY(16px);}to{opacity:1;transform:scale(1) translateY(0);}}
+.ai-window.open{display:flex;}
+.ai-whead{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;background:linear-gradient(135deg,rgba(124,58,237,0.2),rgba(168,85,247,0.1));border-bottom:1px solid rgba(168,85,247,0.2);}
+.ai-whead-left{display:flex;align-items:center;gap:10px;}
+.ai-wicon{width:30px;height:30px;background:linear-gradient(135deg,#7c3aed,#a855f7);border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:14px;}
+.ai-title{font-size:0.85rem;font-weight:700;color:var(--purple);}
+.ai-sub{font-family:var(--mono);font-size:0.5rem;color:var(--muted);margin-top:1px;}
+.ai-close{background:none;border:none;color:var(--muted);cursor:pointer;font-size:18px;padding:2px 6px;border-radius:4px;transition:color 0.2s;}
+.ai-close:hover{color:var(--white);}
+.quick{display:flex;flex-wrap:wrap;gap:4px;padding:10px 12px;border-bottom:1px solid var(--border);}
+.qbtn{padding:3px 9px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:var(--mono);font-size:0.55rem;cursor:pointer;transition:all 0.2s;}
+.qbtn:hover{border-color:var(--purple);color:var(--purple);background:rgba(168,85,247,0.06);}
+.ai-msgs{display:flex;flex-direction:column;gap:7px;max-height:280px;overflow-y:auto;padding:12px;flex:1;width:100%;box-sizing:border-box;}
+.ai-msgs::-webkit-scrollbar{width:2px;}
+.ai-msgs::-webkit-scrollbar-thumb{background:var(--border);}
+.msg{padding:9px 12px;border-radius:10px;font-size:0.73rem;line-height:1.65;animation:si 0.3s ease;word-wrap:break-word;overflow-wrap:break-word;white-space:normal;display:block;}
+.msg.user{background:rgba(0,229,200,0.07);border:1px solid rgba(0,229,200,0.18);color:var(--cyan);align-self:flex-end;max-width:85%;}
+.msg.bot{background:rgba(168,85,247,0.07);border:1px solid rgba(168,85,247,0.18);color:var(--white);width:100%;box-sizing:border-box;}
+.msg.thinking{color:var(--muted);font-style:italic;font-family:var(--mono);font-size:0.6rem;width:100%;}
+.ai-inp-row{display:flex;gap:7px;padding:10px 12px;border-top:1px solid var(--border);}
+.ai-inp{flex:1;background:var(--s2);border:1px solid var(--border);border-radius:8px;padding:8px 11px;color:var(--white);font-family:var(--mono);font-size:0.68rem;outline:none;transition:border-color 0.2s;}
+.ai-inp:focus{border-color:var(--purple);}
+.ai-inp::placeholder{color:var(--muted);}
+.btn-ai{padding:8px 13px;border-radius:8px;border:1px solid rgba(168,85,247,0.4);background:rgba(168,85,247,0.1);color:var(--purple);font-family:var(--mono);font-size:0.68rem;cursor:pointer;transition:all 0.2s;font-weight:600;}
+.btn-ai:hover{background:rgba(168,85,247,0.2);border-color:var(--purple);}
+.btn-ai:disabled{opacity:0.35;cursor:not-allowed;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- HEADER -->
+<header>
+  <div class="brand">
+    <div class="brand-icon">⚡</div>
+    <div>
+      <div class="brand-name">Energy Monitor</div>
+      <div class="brand-sub">ESP32 · ACS712 · Voltage Divider · RF-ML · Groq AI</div>
+    </div>
+  </div>
+  <div class="hbadges">
+    <div class="badge"><div class="dot" id="esp32dot"></div><span id="esp32lbl">ESP32</span></div>
+    <div class="badge"><div class="dot" id="mldot"></div><span id="mllbl">ML Server</span></div>
+  </div>
+</header>
+
+<!-- ALERT -->
+<div class="alert" id="alertBar">⚠  OVERLOAD — Relay tripped · Load disconnected · Check circuit!</div>
+
+<!-- SESSION BAR -->
+<div class="sbar">
+  ⏱ Uptime: <b id="uptime">00:00:00</b>
+  &nbsp;|&nbsp; 📡 Updated: <b id="lastUpd">—</b>
+  &nbsp;|&nbsp; 📊 Samples: <b id="samples">0</b>
+  &nbsp;|&nbsp; 🔋 Battery: <b id="battPct">—</b>
+  &nbsp;|&nbsp; ⚡ Peak: <b id="peakDisp">0W</b>
+</div>
+
+<!-- METRIC CARDS -->
+<div class="cards">
+  <div class="card cv"><div class="clbl">⚡ Voltage</div><div class="cval" id="cV">—</div><div class="cunit">Volts (V)</div><div class="cdelta" id="dV">—</div></div>
+  <div class="card ci"><div class="clbl">〜 Current</div><div class="cval" id="cI">—</div><div class="cunit">Amperes (A)</div><div class="cdelta" id="dI">—</div></div>
+  <div class="card cp"><div class="clbl">◈ Power</div><div class="cval" id="cP">—</div><div class="cunit">Watts (W)</div><div class="cdelta" id="dP">—</div></div>
+  <div class="card ce"><div class="clbl">∫ Energy</div><div class="cval" id="cE">—</div><div class="cunit">milliwatt-hours</div></div>
+  <div class="card cc"><div class="clbl">₹ Cost</div><div class="cval" id="cC">—</div><div class="cunit">paise</div></div>
+  <div class="card cb"><div class="clbl">🔋 Battery</div><div class="cval" id="cB">—</div><div class="cunit">% health</div><div class="bbar"><div class="bfill" id="bFill" style="width:0%"></div></div></div>
+</div>
+
+<!-- THREE COLUMN: ML + STATS + RELAY -->
+<div class="three-col">
+
+  <!-- ML Panel -->
+  <div class="panel" style="grid-column:span 2">
+    <div class="ptit">ML Load Identification
+      <span style="font-size:0.6rem;color:var(--green)" id="mlStatus">● ACTIVE</span>
+    </div>
+    <div class="ml-grid">
+      <div>
+        <div class="ml-lbl">Identified Load</div>
+        <div class="ml-pred" id="mlPred" style="font-size:1.6rem;">TRAIN MODEL TO IDENTIFY</div>
+        <div class="ml-conf" style="margin-top:5px;">Confidence: <b id="predConf">—</b></div>
+        <div style="margin-top:14px;padding:10px;background:var(--s2);border-radius:8px;border-left:3px solid var(--cyan);">
+          <div class="ml-lbl" style="margin-bottom:4px;">How to use</div>
+          <div style="font-family:var(--mono);font-size:0.6rem;color:var(--muted);line-height:1.8;">
+            1. Connect a load<br>
+            2. Type its name below<br>
+            3. Click Train (30 sec)<br>
+            4. Repeat for each load<br>
+            5. Model predicts automatically
+          </div>
+        </div>
+        <!-- Hidden rule label for AI context only -->
+        <span id="mlRule" style="display:none">—</span>
+        <span id="ruleConf" style="display:none">—</span>
+      </div>
+      <div>
+        <div class="ml-lbl" style="margin-bottom:7px;">Extracted features</div>
+        <div class="feats">
+          <div class="feat"><div class="fk">Mean Current</div><div class="fv" id="fMI">—</div></div>
+          <div class="feat"><div class="fk">Std Dev</div><div class="fv" id="fSI">—</div></div>
+          <div class="feat"><div class="fk">Variability</div><div class="fv" id="fV">—</div></div>
+          <div class="feat"><div class="fk">Power Factor</div><div class="fv" id="fPF">—</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="train-bar">
+      <div class="ptit" style="margin-bottom:8px;">Train Model — connect load, type name, click Train. Same name = adds more samples, does not delete existing.</div>
+      <div class="train-row">
+        <input class="tinput" id="trainInput" placeholder="e.g. DC Motor, LED, 220Ω Resistor..."/>
+        <button class="btn btn-c" id="trainBtn" onclick="startTraining()">▶ Train</button>
+        <button class="btn btn-r" onclick="deleteModel()">✕ Reset</button>
+        <div id="trainProg" style="display:none;flex:1;min-width:120px;">
+          <div style="font-family:var(--mono);font-size:0.6rem;color:var(--cyan)" id="trainMsg">Collecting...</div>
+          <div class="prog-bg"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
+        </div>
+      </div>
+      <div class="tlabels" id="trainedLabels"></div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="panel">
+    <div class="ptit">Statistics</div>
+    <div style="margin-bottom:10px;">
+      <div style="font-family:var(--mono);font-size:0.55rem;color:var(--muted);margin-bottom:5px;letter-spacing:2px;">VOLTAGE</div>
+      <div class="srow"><span class="sk">Min</span><span class="sv" id="vMin">—</span></div>
+      <div class="srow"><span class="sk">Max</span><span class="sv" id="vMax">—</span></div>
+      <div class="srow"><span class="sk">Avg</span><span class="sv" id="vAvg">—</span></div>
+    </div>
+    <div style="margin-bottom:10px;">
+      <div style="font-family:var(--mono);font-size:0.55rem;color:var(--muted);margin-bottom:5px;letter-spacing:2px;">CURRENT</div>
+      <div class="srow"><span class="sk">Min</span><span class="sv" id="iMin">—</span></div>
+      <div class="srow"><span class="sk">Max</span><span class="sv" id="iMax">—</span></div>
+      <div class="srow"><span class="sk">Avg</span><span class="sv" id="iAvg">—</span></div>
+    </div>
+    <div>
+      <div style="font-family:var(--mono);font-size:0.55rem;color:var(--muted);margin-bottom:5px;letter-spacing:2px;">POWER</div>
+      <div class="srow"><span class="sk">Min</span><span class="sv" id="pMin">—</span></div>
+      <div class="srow"><span class="sk">Max</span><span class="sv" id="pMax">—</span></div>
+      <div class="srow"><span class="sk">Avg</span><span class="sv" id="pAvg">—</span></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- GRAPH -->
+<div class="graph-panel">
+  <div class="gh">
+    <div class="ptit" style="margin-bottom:0">Real-Time Graph</div>
+    <div class="togs" id="togs">
+      <div class="tog on" data-k="v"><div class="tdot" style="background:var(--cyan)"></div>Voltage</div>
+      <div class="tog on" data-k="i"><div class="tdot" style="background:var(--orange)"></div>Current</div>
+      <div class="tog on" data-k="p"><div class="tdot" style="background:var(--purple)"></div>Power</div>
+      <div class="tog" data-k="e"><div class="tdot" style="background:var(--green)"></div>Energy</div>
+      <div class="tog" data-k="c"><div class="tdot" style="background:var(--yellow)"></div>Cost</div>
+      <div class="tog" data-k="ef"><div class="tdot" style="background:var(--pink)"></div>Efficiency</div>
+    </div>
+  </div>
+  <div style="position:relative;width:100%;height:230px;">
+    <canvas id="chart"></canvas>
+  </div>
+</div>
+
+<!-- AI ASSISTANT FLOATING WIDGET -->
+<div class="ai-fab">
+  <div class="ai-window" id="aiWindow">
+    <div class="ai-whead">
+      <div class="ai-whead-left">
+        <div class="ai-wicon">🤖</div>
+        <div>
+          <div class="ai-title">AI Energy Assistant</div>
+          <div class="ai-sub">Groq · Llama 3 · Real-time analysis</div>
+        </div>
+      </div>
+      <button class="ai-close" onclick="toggleAI()">✕</button>
+    </div>
+    <div class="quick">
+      <button class="qbtn" onclick="quickAsk('Analyse the battery condition and estimate remaining life')">🔋 Battery</button>
+      <button class="qbtn" onclick="quickAsk('Check for any faults or abnormalities in the circuit')">⚠ Fault</button>
+      <button class="qbtn" onclick="identifyLoad()">🔌 Identify load</button>
+      <button class="qbtn" onclick="quickAsk('Give a complete system report with all parameters and recommendations')">📊 Report</button>
+      <button class="qbtn" onclick="quickAsk('Is the power consumption normal for this type of load?')">💡 Power</button>
+      <button class="qbtn" onclick="quickAsk('Predict battery life at current consumption rate')">⏱ Battery life</button>
+      <button class="qbtn" onclick="quickAsk('Explain what the ML model detected and what it means')">🧠 ML</button>
+      <button class="qbtn" onclick="quickAsk('What improvements can I make to this project for internship?')">🚀 Tips</button>
+    </div>
+    <div class="ai-msgs" id="aiMsgs">
+      <div class="msg bot">Hello! I am your AI Energy Assistant. Ask me anything about your circuit, battery, load, or project!</div>
+    </div>
+    <div class="ai-inp-row">
+      <input class="ai-inp" id="aiInput" placeholder="Ask anything..." onkeydown="if(event.key==='Enter')sendAI()"/>
+      <button class="btn-ai" id="aiBtn" onclick="sendAI()">↗</button>
+    </div>
+  </div>
+  <button class="ai-toggle" onclick="toggleAI()" title="AI Assistant">
+    🤖
+    <div class="ai-notif" id="aiNotif" style="display:none">!</div>
+  </button>
+</div>
+
+<!-- BOTTOM -->
+<div class="bot">
+  <div class="panel">
+    <div class="ptit">Event Log</div>
+    <div class="logl" id="logList">
+      <div class="li"><span class="lt">00:00:00</span><span class="lm">System initialized</span></div>
+    </div>
+  </div>
+  <div>
+    <div class="panel" style="margin-bottom:12px;">
+      <div class="ptit">Load Status</div>
+      <div class="lstatus idle" id="loadBox">IDLE</div>
+      <div class="mgrid">
+        <div class="mc"><div class="mk">Load 1</div><div class="mv" id="m1">IDLE</div></div>
+        <div class="mc"><div class="mk">Load 2</div><div class="mv" style="color:var(--muted)" id="m2">—</div></div>
+        <div class="mc"><div class="mk">Run Time</div><div class="mv" id="runT">0s</div></div>
+        <div class="mc"><div class="mk">Peak Power</div><div class="mv" id="peakP">0.00W</div></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="ptit">Relay Status</div>
+      <div class="relay-grid">
+        <div class="rcard" id="relay1card">
+          <div class="rk">Relay 1 — Load</div>
+          <div class="rv" id="relay1">READY</div>
+        </div>
+        <div class="rcard">
+          <div class="rk">Relay 2 — Future</div>
+          <div class="rv" style="color:var(--muted)">NOT WIRED</div>
+        </div>
+        <div class="rcard">
+          <div class="rk">Buzzer</div>
+          <div class="rv" id="buzzStatus">SILENT</div>
+        </div>
+        <div class="rcard">
+          <div class="rk">Overload Count</div>
+          <div class="rv" id="overloadCount">0</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+// ── CONFIG ────────────────────────────────────────────────
+const ESP32 = 'http://YOUR_ESP32_IP_HERE';
+const ML    = 'http://localhost:5000';
+const GROQ_API_KEY = 'YOUR_GROQ_API_KEY_HERE'; // ← Paste Groq key here
+const MAX   = 60, RATED = 10;
+
+// ── STATE ─────────────────────────────────────────────────
+let start=Date.now(),samples=0,peakPow=0,runT=0,initV=null,overloadCount=0;
+let lv=0,li=0,lp=0;
+let vA=[],iA=[],pA=[];
+const L=[],vD=[],iD=[],pD=[],eD=[],cD=[],efD=[];
+
+// ── CHART ─────────────────────────────────────────────────
+const DS={
+  v:{label:'V (V)',  data:vD,borderColor:'#00e5c8',backgroundColor:'rgba(0,229,200,0.05)',  yAxisID:'yA',hidden:false},
+  i:{label:'I (A)',  data:iD,borderColor:'#ff6b35',backgroundColor:'rgba(255,107,53,0.05)',  yAxisID:'yB',hidden:false},
+  p:{label:'P (W)',  data:pD,borderColor:'#c084fc',backgroundColor:'rgba(192,132,252,0.05)', yAxisID:'yA',hidden:false},
+  e:{label:'E (mWh)',data:eD,borderColor:'#4ade80',backgroundColor:'rgba(74,222,128,0.05)',  yAxisID:'yB',hidden:true},
+  c:{label:'Cost(p)',data:cD,borderColor:'#fbbf24',backgroundColor:'rgba(251,191,36,0.05)',  yAxisID:'yB',hidden:true},
+  ef:{label:'Eff(%)',data:efD,borderColor:'#f472b6',backgroundColor:'rgba(244,114,182,0.05)',yAxisID:'yB',hidden:true},
+};
+const KEYS=Object.keys(DS);
+const chart=new Chart(document.getElementById('chart').getContext('2d'),{
+  type:'line',
+  data:{labels:L,datasets:KEYS.map(k=>({...DS[k],borderWidth:1.8,pointRadius:0,tension:0.4,fill:true}))},
+  options:{
+    responsive:true,maintainAspectRatio:false,animation:{duration:200},
+    plugins:{legend:{display:false}},
+    scales:{
+      x:{ticks:{color:'#1e4060',maxTicksLimit:6,font:{size:9}},grid:{color:'rgba(255,255,255,0.02)'}},
+      yA:{position:'left', ticks:{color:'#1e4060',font:{size:9}},grid:{color:'rgba(255,255,255,0.03)'}},
+      yB:{position:'right',ticks:{color:'#1e4060',font:{size:9}},grid:{display:false}},
+    }
+  }
+});
+
+document.getElementById('togs').addEventListener('click',e=>{
+  const t=e.target.closest('.tog');if(!t)return;
+  const k=t.dataset.k,idx=KEYS.indexOf(k);if(idx<0)return;
+  t.classList.toggle('on');
+  chart.data.datasets[idx].hidden=!t.classList.contains('on');
+  chart.update();
+});
+
+// ── HELPERS ───────────────────────────────────────────────
+function fmt(s){return[Math.floor(s/3600),Math.floor((s%3600)/60),Math.floor(s%60)].map(x=>String(x).padStart(2,'0')).join(':');}
+function now(){return new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
+function dlt(v,l){const d=v-l,s=d>=0?'▲':'▼',c=d>=0?'#4ade80':'#f87171';return`<span style="color:${c}">${s} ${Math.abs(d).toFixed(3)}</span>`;}
+function log(msg,type=''){const el=document.createElement('div');el.className='li'+(type?' '+type:'');el.innerHTML=`<span class="lt">${now()}</span><span class="lm">${msg}</span>`;const l=document.getElementById('logList');l.prepend(el);if(l.children.length>80)l.removeChild(l.lastChild);}
+function avg(a){return a.length?a.reduce((x,y)=>x+y,0)/a.length:0;}
+function battH(v){if(initV===null&&v>5)initV=v;if(initV===null)return 100;return Math.max(0,Math.min(100,((v-6)/(initV-6))*100));}
+
+// ── TRAINING ──────────────────────────────────────────────
+async function startTraining(){
+  const label=document.getElementById('trainInput').value.trim();
+  if(!label){alert('Enter a load name first!');return;}
+  try{
+    await fetch(ML+'/train/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({label})});
+    document.getElementById('trainBtn').disabled=true;
+    document.getElementById('trainProg').style.display='block';
+    document.getElementById('trainMsg').textContent=`Training "${label}"...`;
+    log(`Training started: ${label}`,'ok');
+  }catch(e){alert('ML server not running!');}
+}
+async function deleteModel(){
+  if(!confirm('Delete model? Cannot undo.'))return;
+  try{
+    await fetch(ML+'/train/delete',{method:'POST'});
+    document.getElementById('trainedLabels').innerHTML='';
+    document.getElementById('mlPred').textContent='TRAIN MODEL TO IDENTIFY';
+    document.getElementById('predConf').textContent='—';
+    log('Model reset','w');
+  }catch(e){alert('ML server not running!');}
+}
+
+// ── AI WIDGET TOGGLE ─────────────────────────────────────
+function toggleAI(){
+  const w=document.getElementById('aiWindow');
+  w.classList.toggle('open');
+  document.getElementById('aiNotif').style.display='none';
+}
+
+// ── AI ASSISTANT ──────────────────────────────────────────
+let aiHistory=[];
+function getSystemContext(){
+  return `You are an AI assistant in an IoT Smart Energy Monitor dashboard built by an EEE student at Chaitanya Bharathi Institute of Technology.
+
+HARDWARE (updated v5):
+- ESP32 DevKit V1 (microcontroller + WiFi)
+- ACS712 5A current sensor
+- Voltage divider (resistors) for DC voltage measurement
+- 16x2 LCD with I2C (addr 0x27)
+- 2-Channel Relay (SRD-24VDC, optocoupler-controlled, active LOW)
+- Active Buzzer (VCC, GND, I/O pins)
+- 18650 Li-ion battery (3.7V each, 2 cells = 7.4V)
+- MT3608 Boost converter (7.4V → 9V stable output)
+- TP4056 Type-C charger for 18650 batteries
+- DC motors as load
+
+LIVE sensor readings right now:
+Voltage: ${lv.toFixed(2)}V | Current: ${li.toFixed(3)}A | Power: ${lp.toFixed(2)}W
+Battery health: ${document.getElementById('cB').textContent}% | Load: ${document.getElementById('loadBox').textContent}
+ML prediction: ${document.getElementById('mlPred').textContent} | Rule: ${document.getElementById('mlRule').textContent}
+Variability: ${document.getElementById('fV').textContent} | Mean I: ${document.getElementById('fMI').textContent}
+V range: ${document.getElementById('vMin').textContent}–${document.getElementById('vMax').textContent}
+I range: ${document.getElementById('iMin').textContent}–${document.getElementById('iMax').textContent}
+Peak power: ${document.getElementById('peakP').textContent} | Run time: ${document.getElementById('runT').textContent}
+Overload events: ${overloadCount}
+
+SYSTEM THRESHOLDS:
+- 18650 battery: full=4.2V, nominal=3.7V, cutoff=3.0V (never discharge below 3V)
+- MT3608 output: set to 9V stable
+- Overload: >1.0A (lowered for 18650 protection)
+- High load: >0.5A
+- Relay: active LOW (LOW=load connected, HIGH=load disconnected)
+
+LOAD SIGNATURES:
+- DC Motor: variability >20%, current 0.2-0.5A
+- LED: very stable, <0.05A
+- Resistor: perfectly stable
+- No load: <0.08A
+
+EEE ACADEMIC KNOWLEDGE (Chaitanya Bharathi Institute of Technology syllabus):
+
+1. ELECTRICAL CIRCUIT ANALYSIS (22EEC03):
+- RLC networks, sinusoidal steady state, resonance
+- Network theorems: Thevenin, Norton, Superposition, Maximum power transfer
+- Laplace transforms for circuit analysis
+- Two-port networks: Z, Y, ABCD, h parameters
+- Time constant, transient and steady state responses
+
+2. ANALOG ELECTRONIC CIRCUITS (22EEC06):
+- Diode characteristics, rectifiers, Zener diode
+- BJT and MOSFET operation, biasing, amplifiers
+- Op-Amp characteristics, inverting/non-inverting amplifiers
+- Integrator, differentiator, filters, oscillators (Wein bridge)
+- 555 timer circuits
+
+3. ELECTRICAL MACHINES I (22EEC09):
+- DC generators: construction, EMF equation, types, characteristics
+- DC motors: back EMF, torque, speed control, starters
+- Transformers: equivalent circuit, voltage regulation, efficiency
+- Testing: Swinburne, Hopkinson, OC/SC tests
+
+4. DIGITAL ELECTRONICS (22EEC12):
+- Logic gates, Boolean algebra, K-maps
+- Combinational circuits: adders, multiplexers, encoders
+- Sequential circuits: flip-flops, shift registers, counters
+- A/D and D/A converters, PLDs
+
+5. ELECTRICAL MACHINES II (AC Machines):
+- Three-phase induction motors: torque-speed characteristics, starting methods
+- Single-phase induction motors
+- Synchronous generators and motors
+- Speed control methods
+
+RESPONSE RULES:
+- Keep responses SHORT and CLEAR — maximum 5 lines for circuit questions
+- For academic questions, give proper technical explanations
+- Always reference actual sensor numbers for circuit questions
+- Use bullet points for multiple items
+- Be direct, technical, and helpful`;
+}
+function addAIMsg(text,role){
+  const msgs=document.getElementById('aiMsgs');
+  const el=document.createElement('div');
+  el.className='msg '+role;
+  el.innerHTML=text.replace(/\n/g,'<br>');
+  msgs.appendChild(el);
+  msgs.scrollTop=msgs.scrollHeight;
+  return el;
+}
+async function sendAI(){
+  const input=document.getElementById('aiInput');
+  const btn=document.getElementById('aiBtn');
+  const text=input.value.trim();
+  if(!text)return;
+  input.value='';btn.disabled=true;
+  addAIMsg(text,'user');
+  aiHistory.push({role:'user',content:text});
+  const thinking=addAIMsg('Analysing circuit data...','thinking');
+  try{
+    const r=await fetch(ML+'/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({api_key:GROQ_API_KEY,system:getSystemContext(),messages:aiHistory})});
+    const d=await r.json();
+    thinking.remove();
+    if(d.reply){
+      addAIMsg(d.reply,'bot');
+      aiHistory.push({role:'assistant',content:d.reply});
+      if(aiHistory.length>12)aiHistory=aiHistory.slice(-12);
+    }else{
+      addAIMsg('Error: '+(d.error||'Unknown'),'thinking');
+    }
+  }catch(e){
+    thinking.remove();
+    addAIMsg('ML server offline! Run: python ml_server.py','thinking');
+  }
+  btn.disabled=false;input.focus();
+}
+function quickAsk(q){document.getElementById('aiInput').value=q;sendAI();}
+function identifyLoad(){
+  const q=`Identify the load connected to this circuit.
+Signatures reference: Motor=variability>20%, LED=very stable <0.05A, Resistor=perfectly stable, Fan=moderate variability 10-20%, Charger=decreasing current, No load=<0.03A.
+Current readings: V=${lv.toFixed(2)}V, I=${li.toFixed(3)}A, P=${lp.toFixed(2)}W, variability=${document.getElementById('fV').textContent}, mean I=${document.getElementById('fMI').textContent}.
+Identify: 1) Load type 2) Operating condition (normal/struggling/overloaded) 3) Estimated specs 4) Confidence 5) Recommendations.`;
+  document.getElementById('aiInput').value=q;sendAI();
+}
+
+// ── TRAINED LABELS DISPLAY ───────────────────────────────
+let lastTrainedLabels = [];
+function updateTrainedLabels(labels){
+  // Only redraw if labels changed
+  if(JSON.stringify(labels) === JSON.stringify(lastTrainedLabels)) return;
+  lastTrainedLabels = [...labels];
+
+  const tl = document.getElementById('trainedLabels');
+  fetch(ML+'/train/info').then(r=>r.json()).then(info=>{
+    tl.innerHTML = '';
+    const title = document.createElement('span');
+    title.style.cssText = 'font-family:var(--mono);font-size:0.52rem;color:var(--muted);display:block;margin-bottom:7px;';
+    title.textContent = 'Trained loads — click label to retrain, ✕ to delete:';
+    tl.appendChild(title);
+
+    labels.forEach(l=>{
+      const count = info.label_counts[l] || 0;
+      const wrap  = document.createElement('div');
+      wrap.style.cssText = 'display:inline-flex;align-items:center;gap:4px;margin:3px 3px 3px 0;';
+
+      // Label pill — click to fill input
+      const sp = document.createElement('span');
+      sp.className = 'tlbl';
+      sp.style.cursor = 'pointer';
+      sp.title = 'Click to add more samples for: '+l;
+      sp.textContent = l+' ('+count+' samples)';
+      sp.onclick = ()=>{
+        document.getElementById('trainInput').value = l;
+        document.getElementById('trainInput').focus();
+        log('Ready to add more samples for: '+l,'ok');
+      };
+
+      // Delete button
+      const del = document.createElement('span');
+      del.style.cssText = 'cursor:pointer;font-family:var(--mono);font-size:0.6rem;color:var(--red);padding:2px 6px;border-radius:4px;border:1px solid rgba(248,113,113,0.3);background:transparent;transition:all 0.2s;';
+      del.textContent = '✕';
+      del.title = 'Delete: '+l;
+      del.onmouseover = ()=>{ del.style.background='rgba(248,113,113,0.15)'; };
+      del.onmouseout  = ()=>{ del.style.background='transparent'; };
+      del.onclick = async()=>{
+        if(!confirm('Delete "'+l+'" and all '+count+' samples? Other loads stay safe.'))return;
+        const r = await fetch(ML+'/train/delete-label',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({label:l})});
+        const d = await r.json();
+        log('Deleted: '+l+' | Remaining samples: '+d.remaining,'w');
+        lastTrainedLabels = [];  // force redraw
+      };
+
+      wrap.appendChild(sp);
+      wrap.appendChild(del);
+      tl.appendChild(wrap);
+    });
+
+    const total = document.createElement('div');
+    total.style.cssText = 'font-family:var(--mono);font-size:0.5rem;color:var(--muted);margin-top:8px;';
+    total.textContent = 'Total training samples: '+info.total_samples;
+    tl.appendChild(total);
+
+  }).catch(()=>{
+    tl.innerHTML = '';
+    labels.forEach(l=>{
+      const sp=document.createElement('span');sp.className='tlbl';sp.style.marginRight='4px';sp.textContent=l;tl.appendChild(sp);
+    });
+  });
+}
+
+// ── MAIN UPDATE ───────────────────────────────────────────
+async function update(){
+  const [d,ml]=await Promise.all([
+    fetch(ESP32+'/data').then(r=>r.json()).catch(()=>null),
+    fetch(ML+'/ml').then(r=>r.json()).catch(()=>null)
+  ]);
+  if (!d || isNaN(parseFloat(d.current))) return;
+
+  const e32d=document.getElementById('esp32dot'),e32l=document.getElementById('esp32lbl');
+  const mld=document.getElementById('mldot'),mll=document.getElementById('mllbl');
+  if(d){e32d.className='dot on';e32l.textContent='ESP32 LIVE';}
+  else{e32d.className='dot off';e32l.textContent='ESP32 OFFLINE';return;}
+  if(ml){mld.className='dot on';mll.textContent='ML LIVE';}
+  else{mld.className='dot off';mll.textContent='ML OFFLINE';}
+
+  const V = parseFloat(d.voltage),
+        I = Math.max(0, parseFloat(d.current)),
+        P = parseFloat(d.power);
+  const E=parseFloat(d.energy),C=parseFloat(d.cost),ST=d.status;
+  const EF=Math.min((P/RATED)*100,100),BAT=battH(V);
+
+  samples++;if(I>0.1)runT++;if(P>peakPow)peakPow=P;
+  vA.push(V);iA.push(I);pA.push(P);
+  if(vA.length>3600){vA.shift();iA.shift();pA.shift();}
+
+  // Cards
+  document.getElementById('cV').textContent=V.toFixed(2);
+  document.getElementById('cI').textContent=I.toFixed(3);
+  document.getElementById('cP').textContent=P.toFixed(2);
+  document.getElementById('cE').textContent=E.toFixed(1);
+  document.getElementById('cC').textContent=C.toFixed(3);
+  document.getElementById('cB').textContent=BAT.toFixed(1);
+  document.getElementById('dV').innerHTML=dlt(V,lv);
+  document.getElementById('dI').innerHTML=dlt(I,li);
+  document.getElementById('dP').innerHTML=dlt(P,lp);
+  const bf=document.getElementById('bFill');
+  bf.style.width=BAT+'%';
+  bf.style.background=BAT>60?'#4ade80':BAT>30?'#fbbf24':'#f87171';
+  document.getElementById('battPct').textContent=BAT.toFixed(1)+'%';
+  document.getElementById('peakDisp').textContent=peakPow.toFixed(2)+'W';
+
+  // Session bar
+  document.getElementById('uptime').textContent=fmt((Date.now()-start)/1000);
+  document.getElementById('lastUpd').textContent=now();
+  document.getElementById('samples').textContent=samples;
+
+  // Stats
+  const mn=a=>Math.min(...a),mx=a=>Math.max(...a);
+  document.getElementById('vMin').textContent=mn(vA).toFixed(2)+'V';
+  document.getElementById('vMax').textContent=mx(vA).toFixed(2)+'V';
+  document.getElementById('vAvg').textContent=avg(vA).toFixed(2)+'V';
+  document.getElementById('iMin').textContent=mn(iA).toFixed(3)+'A';
+  document.getElementById('iMax').textContent=mx(iA).toFixed(3)+'A';
+  document.getElementById('iAvg').textContent=avg(iA).toFixed(3)+'A';
+  document.getElementById('pMin').textContent=mn(pA).toFixed(2)+'W';
+  document.getElementById('pMax').textContent=mx(pA).toFixed(2)+'W';
+  document.getElementById('pAvg').textContent=avg(pA).toFixed(2)+'W';
+
+  // Load status
+  const lb=document.getElementById('loadBox');
+  lb.textContent=ST;lb.className='lstatus';
+  if(ST==='OVERLOAD')lb.classList.add('overload');
+  else if(ST==='HIGH LOAD')lb.classList.add('high');
+  else if(ST==='NORMAL')lb.classList.add('normal');
+  else lb.classList.add('idle');
+  document.getElementById('m1').textContent=I>0.1?'RUNNING':'IDLE';
+  document.getElementById('runT').textContent=runT+'s';
+  document.getElementById('peakP').textContent=peakPow.toFixed(2)+'W';
+
+  // Relay status
+  const isOverload = d.status === "OVERLOAD";
+  document.getElementById('alertBar').style.display=isOverload?'block':'none';
+  const r1=document.getElementById('relay1'),r1c=document.getElementById('relay1card');
+  const bz=document.getElementById('buzzStatus');
+  if (isOverload) {
+  r1.textContent = 'TRIPPED';
+  r1.className = 'rv tripped';
+  r1c.className = 'rcard tripped';
+
+  bz.textContent = 'BEEPING';
+  bz.style.color = 'var(--red)';
+
+  // Count overload events safely
+  if (samples % 10 === 0) {
+    overloadCount++;
+    document.getElementById('overloadCount').textContent = overloadCount;
+
+    // AI notification
+    if (!document.getElementById('aiWindow').classList.contains('open')) {
+      document.getElementById('aiNotif').style.display = 'flex';
+    }
+
+    log('⚠ Overload detected — relay tripped', 'w');
+  }
+
+} else {
+  r1.textContent = 'READY';
+  r1.className = 'rv running';
+  r1c.className = 'rcard active';
+
+  bz.textContent = 'SILENT';
+  bz.style.color = 'var(--green)';
+}
+  // ML
+  if(ml){
+    document.getElementById('mlRule').textContent=ml.rule_label||'—';
+    document.getElementById('ruleConf').textContent=(ml.rule_conf||0)+'%';
+    document.getElementById('mlPred').textContent=ml.label||'TRAIN MODEL TO IDENTIFY';
+    document.getElementById('predConf').textContent=ml.confidence?ml.confidence+'%':'—';
+    const f=ml.features||{};
+    document.getElementById('fMI').textContent=(f.current_mean||0).toFixed(3)+'A';
+    document.getElementById('fSI').textContent=(f.current_std||0).toFixed(4)+'A';
+    document.getElementById('fV').textContent=(f.variability||0).toFixed(4);
+    document.getElementById('fPF').textContent=(f.power_factor||0).toFixed(3);
+    const mh=document.getElementById('mlHist');
+    if(mh){mh.innerHTML='';(ml.history||[]).slice(-5).reverse().forEach(h=>{const el=document.createElement('div');el.className='mhi';el.innerHTML=`<span class="mht">${h.time}</span><span class="mhl">${h.label}</span><span style="color:var(--muted);font-size:0.55rem">${h.confidence}%</span>`;mh.appendChild(el);});}
+    if(ml.training){
+      document.getElementById('trainProg').style.display='block';
+      document.getElementById('progFill').style.width=ml.train_progress+'%';
+      document.getElementById('trainMsg').textContent=`Training "${ml.train_label||''}"... ${ml.train_progress}%`;
+    }else{
+      document.getElementById('trainBtn').disabled=false;
+      if(!ml.training)document.getElementById('trainProg').style.display='none';
+    }
+    if(ml.trained_on&&ml.trained_on.length>0){
+      updateTrainedLabels(ml.trained_on);
+    } else {
+      document.getElementById('trainedLabels').innerHTML='<span style="font-family:var(--mono);font-size:0.52rem;color:var(--muted);">No loads trained yet. Connect a load and click Train.</span>';
+    }
+    if(samples%30===0)log(`Rule:${ml.label} | RF:${ml.prediction}(${ml.pred_conf}%)`);
+  }
+
+  // Chart
+  const tl2=fmt((Date.now()-start)/1000);
+  L.push(tl2);vD.push(+V.toFixed(3));iD.push(+I.toFixed(3));
+  pD.push(+P.toFixed(3));eD.push(+E.toFixed(2));
+  cD.push(+C.toFixed(4));efD.push(+EF.toFixed(1));
+  if(L.length>MAX)[L,vD,iD,pD,eD,cD,efD].forEach(a=>a.shift());
+  chart.update('none');
+
+  lv=V;li=I;lp=P;
+}
+
+// ── START ─────────────────────────────────────────────────
+log('Dashboard v4.0 — Final Edition','ok');
+log('ESP32: '+ESP32);
+log('ML Server: '+ML);
+setInterval(update,1000);
+update();
+</script>
+</body>
+</html>
